@@ -2,7 +2,8 @@
 // Health tracking and coaching platform for diabetic and obese patients
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {

@@ -21,10 +21,7 @@ import {
   Activity,
   Calendar,
   Award,
-  Running,
   Bike,
-  Swim,
-  Yoga,
   Weight
 } from 'lucide-react'
 
@@ -40,10 +37,10 @@ interface Exercise {
 
 const exerciseTypes = [
   { value: 'walking', label: 'Walking', icon: Activity, caloriesPerMinute: 4 },
-  { value: 'running', label: 'Running', icon: Running, caloriesPerMinute: 10 },
+  { value: 'running', label: 'Running', icon: Activity, caloriesPerMinute: 10 },
   { value: 'cycling', label: 'Cycling', icon: Bike, caloriesPerMinute: 8 },
-  { value: 'swimming', label: 'Swimming', icon: Swim, caloriesPerMinute: 11 },
-  { value: 'yoga', label: 'Yoga', icon: Yoga, caloriesPerMinute: 3 },
+  { value: 'swimming', label: 'Swimming', icon: Activity, caloriesPerMinute: 11 },
+  { value: 'yoga', label: 'Yoga', icon: Activity, caloriesPerMinute: 3 },
   { value: 'strength_training', label: 'Strength Training', icon: Weight, caloriesPerMinute: 6 },
   { value: 'cardio', label: 'Cardio', icon: Heart, caloriesPerMinute: 7 },
   { value: 'other', label: 'Other', icon: Activity, caloriesPerMinute: 5 }
