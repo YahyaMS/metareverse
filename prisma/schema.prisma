@@ -1,0 +1,402 @@
+// MetaReverse App Database Schema
+// Health tracking and coaching platform for diabetic and obese patients
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  phone           String?
+  passwordHash    String?
+  firstName       String?
+  lastName        String?
+  dateOfBirth     DateTime?
+  gender          String?  // 'male', 'female', 'other'
+  heightCm        Int?
+  timezone        String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  medicalProfile  MedicalProfile?
+  glucoseReadings GlucoseReading[]
+  weightEntries   WeightEntry[]
+  meals           Meal[]
+  exercises       Exercise[]
+  coachAssignment CoachAssignment?
+  sentMessages    Message[]       @relation("SentMessages")
+  receivedMessages Message[]      @relation("ReceivedMessages")
+  fastingSessions FastingSession[]
+  
+  // Community Relations
+  communityPosts  CommunityPost[]
+  communityComments CommunityComment[]
+  communityLikes  CommunityLike[]
+  createdGroups   CommunityGroup[]
+  groupMemberships CommunityGroupMember[]
+  achievements    UserAchievement[]
+  streaks         UserStreak[]
+  settings        UserSettings?  // User settings and preferences
+
+  @@map("users")
+}
+
+model MedicalProfile {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  conditionType        String   // 'type1_diabetes', 'type2_diabetes', 'prediabetes', 'obesity'
+  diagnosisDate        DateTime?
+  currentMedications   String?  // JSON stored as string
+  allergies            String?  // JSON array stored as string
+  dietaryRestrictions  String?  // JSON array stored as string
+  emergencyContact     String?  // JSON stored as string
+  healthcareProvider   String?  // JSON stored as string
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("medical_profiles")
+}
+
+// Health Tracking
+model GlucoseReading {
+  id           String   @id @default(cuid())
+  userId       String
+  value        Int      // mg/dL
+  timestamp    DateTime
+  category     String   // 'fasting', 'pre_meal', 'post_meal', 'bedtime', 'random'
+  notes        String?
+  symptoms     String?  // JSON array stored as string
+  mealId       String?
+  medicationTaken Boolean @default(false)
+  createdAt    DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal Meal? @relation(fields: [mealId], references: [id])
+
+  @@map("glucose_readings")
+}
+
+model WeightEntry {
+  id                 String   @id @default(cuid())
+  userId             String
+  weightKg           Float
+  bodyFatPercentage  Float?
+  timestamp          DateTime
+  notes              String?
+  photoUrl           String?
+  createdAt          DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("weight_entries")
+}
+
+model Meal {
+  id            String   @id @default(cuid())
+  userId        String
+  mealType      String   // 'breakfast', 'lunch', 'dinner', 'snack'
+  timestamp     DateTime
+  foods         String?  // JSON array stored as string
+  totalCarbs    Float?
+  totalCalories Float?
+  totalProtein  Float?
+  totalFat      Float?
+  photoUrl      String?
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  // Relations
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  glucoseReadings GlucoseReading[]
+
+  @@map("meals")
+}
+
+model Exercise {
+  id            String   @id @default(cuid())
+  userId        String
+  exerciseType  String
+  duration      Int      // minutes
+  intensity     String?  // 'low', 'moderate', 'high'
+  caloriesBurned Float?
+  notes         String?
+  timestamp     DateTime
+  createdAt     DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("exercises")
+}
+
+model FastingSession {
+  id            String   @id @default(cuid())
+  userId        String
+  startTime     DateTime
+  endTime       DateTime?
+  fastingWindow Float?   // hours
+  type          String   // '16:8', '18:6', '20:4', 'custom'
+  glucoseReadings String? // JSON array stored as string
+  symptoms      String?  // JSON array stored as string
+  completed     Boolean  @default(false)
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("fasting_sessions")
+}
+
+// Coaching System
+model Coach {
+  id              String   @id @default(cuid())
+  firstName       String
+  lastName        String
+  email           String   @unique
+  specializations String?  // JSON array stored as string
+  certifications  String?  // JSON stored as string
+  rating          Float?
+  maxPatients     Int      @default(20)
+  timezone        String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  assignments CoachAssignment[]
+
+  @@map("coaches")
+}
+
+model CoachAssignment {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  coachId      String
+  assignedDate DateTime @default(now())
+  status       String   @default("active") // 'active', 'paused', 'completed'
+  notes        String?
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coach Coach @relation(fields: [coachId], references: [id])
+
+  @@map("coach_assignments")
+}
+
+model Message {
+  id           String   @id @default(cuid())
+  conversationId String?
+  senderId     String
+  senderType   String   // 'user', 'coach'
+  content      String?
+  messageType  String   @default("text") // 'text', 'image', 'audio', 'file'
+  fileUrl      String?
+  timestamp    DateTime @default(now())
+  readAt       DateTime?
+  isEmergency  Boolean  @default(false)
+
+  // Relations
+  senderUser   User?   @relation("SentMessages", fields: [senderId], references: [id])
+  receiverUser User?   @relation("ReceivedMessages", fields: [senderId], references: [id])
+
+  @@map("messages")
+}
+
+// Community Features
+model CommunityPost {
+  id          String   @id @default(cuid())
+  userId      String
+  groupId     String?
+  title       String?
+  content     String
+  type        String   @default("general") // 'general', 'success_story', 'question', 'challenge'
+  imageUrl    String?
+  likes       Int      @default(0)
+  views       Int      @default(0)
+  isPinned    Boolean  @default(false)
+  isApproved  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group          CommunityGroup?  @relation(fields: [groupId], references: [id])
+  comments       CommunityComment[]
+  postLikes      CommunityLike[]
+  tags           CommunityPostTag[]
+
+  @@map("community_posts")
+}
+
+model CommunityComment {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  content   String
+  parentId  String?
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  post    CommunityPost    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  CommunityComment? @relation("CommentReplies", fields: [parentId], references: [id])
+  replies CommunityComment[] @relation("CommentReplies")
+  commentLikes   CommunityLike[]
+
+  @@map("community_comments")
+}
+
+model CommunityLike {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String?
+  commentId String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post    CommunityPost?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment CommunityComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@map("community_likes")
+}
+
+model CommunityGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  isPrivate   Boolean  @default(false)
+  memberCount Int      @default(0)
+  maxMembers  Int?
+  imageUrl    String?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  creator     User                @relation(fields: [createdBy], references: [id])
+  members     CommunityGroupMember[]
+  posts       CommunityPost[]
+  tags        CommunityGroupTag[]
+
+  @@map("community_groups")
+}
+
+model CommunityGroupMember {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  role      String   @default("member") // 'member', 'moderator', 'admin'
+  joinedAt  DateTime @default(now())
+
+  // Relations
+  group CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("community_group_members")
+}
+
+model CommunityTag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String   @default("#007AFF")
+  createdAt DateTime @default(now())
+
+  // Relations
+  posts CommunityPostTag[]
+  groups CommunityGroupTag[]
+
+  @@map("community_tags")
+}
+
+model CommunityPostTag {
+  postId String
+  tagId  String
+
+  // Relations
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  CommunityTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@map("community_post_tags")
+}
+
+model CommunityGroupTag {
+  groupId String
+  tagId   String
+
+  // Relations
+  group CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  tag   CommunityTag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, tagId])
+  @@map("community_group_tags")
+}
+
+// User Achievements and Gamification
+model UserAchievement {
+  id          String   @id @default(cuid())
+  userId      String
+  achievement String
+  unlockedAt  DateTime @default(now())
+  metadata    String?  // JSON stored as string for additional data
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievement])
+  @@map("user_achievements")
+}
+
+model UserStreak {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  currentStreak   Int      @default(0)
+  longestStreak   Int      @default(0)
+  lastActivityAt  DateTime?
+  streakType      String   // 'fasting', 'logging', 'exercise'
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_streaks")
+}
+
+// User Settings and Preferences
+model UserSettings {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  theme         String   @default("system")  // 'light', 'dark', 'system'
+  units         String?  // JSON stored as string for measurement units
+  devices       String?  // JSON stored as string for device integrations
+  notifications String?  // JSON stored as string for notification preferences
+  privacy       String?  // JSON stored as string for privacy settings
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
